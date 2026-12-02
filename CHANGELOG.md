@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-11-03 — Supabase keep-alive idea captured
+
+#### Added
+- **[[03-Resources/Code-Snippets/Supabase/Free-Project-Keep-Alive|Supabase Free keep-alive]]** — reusable idea for small external database reads at varying times, with source guidance and initial untested status. Linked from `index.md`.
+
+#### Changed
+- Marked the technique **tested, working, running** after Victor confirmed VPS verification. Recorded the active cron job and failure reporting to `log.md` and email through Himalaya.
+
 ### 2026-10-14 — Direct lesson loop
 
 #### Added
