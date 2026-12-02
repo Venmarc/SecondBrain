@@ -49,6 +49,7 @@ Marketplace at https://tempire.xyz/ — demoted until frontend skills improve. C
 ---
 
 ## 📚 Resources (03-Resources)
+- **[[03-Resources/Code-Snippets/Supabase/Free-Project-Keep-Alive|Supabase Free keep-alive]]** — tested, working, running on a VPS; cron active, failure reporting to `log.md` and email through Himalaya. Confirmed by Victor, 2026-11-03.
 - 🗺️ **[[03-Resources/MOC-UI-UX-Lessons|MOC: UI/UX Lessons]]** · [[03-Resources/MOCs/MOC-Projects|MOC: Projects]]
 - 🧭 **[[03-Resources/Agent-Exploration/2026-10-12/00-Exploration-Index|Agent exploration — X and agent use cases — 2026-10-12]]** — bookmark intelligence, local replications, workflow upgrades, and money experiments
 - 🦸 **[[03-Resources/Principles/00-AI-Hero-Workflow-Index|AI Hero principles and local operating model]]** — Matt Pocock's idea-to-ship flow, agent-document rules, execution quality, system gaps, and a draft machine-wide route · [[03-Resources/Principles/09-AI-Hero-v1.3-Next-Lessons-2026-10-13|v1.3 next lessons]]

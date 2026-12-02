@@ -215,6 +215,14 @@ Rules:
   **Cost:** N/A (discipline).
   — `untested`
 
+- **[Motion] Moving gradient background** (gradient.sh name, five engines) —
+  **Literal:** A soft colour field that drifts behind the content, like light moving on water.
+  **Technique:** One effect, five builds: (1) **mesh** — 4 oversized radial blobs (size 82–124 on a 0–100 grid, `soft` stop 62–70%), each on its own 26–42s `transform` drift with different durations and negative delays, `mix-blend-mode: screen` on dark / `multiply` on light; (2) **conic** — `@property --angle { syntax: '<angle>' }` so the angle interpolates, then `conic-gradient(from var(--angle) in oklch, …)`, `repeat` for hard stripes, `alternate` over a limited sector for calm; (3) **flow** — one linear ramp duplicated to two colour cycles at `background-size: 200% 200%`, panned with `background-position`; (4) **displacement** — mesh inside an SVG `feTurbulence` (fractalNoise, 3 octaves, fixed seed) + `feDisplacementMap scale 80–110`, `color-interpolation-filters="sRGB"`; (5) **shader** — WebGL fragment passing four stops through two rounds of value-noise FBM (domain warping), one draw call.
+  **Cost:** mesh = 4 composited layers; conic = 1 element, no JS; flow = repaint per frame bounded by element area; displacement = full-surface CPU filter pass; shader = GPU context + rAF, cap 4 per page.
+  **Options:** grain overlay 0.03–0.08 to hide 8-bit banding; saturation filter on the host; `prefers-reduced-motion` boots paused; `IntersectionObserver` (180px margin) pauses offscreen cards; lazy WebGL context on first intersection, DPR capped at 1.5.
+  **Why this shape:** the reference domain is a parked sale page (no archive capture), so the technique class was rebuilt from live peers and canonical sources, not copied.
+  — `tried`
+
 ## SVG
 
 - **[Depth] Soft multicolor mesh background** —
@@ -385,6 +393,24 @@ Rules:
   **Technique:** Custom `mono_text_reveal` (not GSAP SplitText). Charset array with extra `#` weight. `duration = (duration??0.25) + length*0.005`. Timeline: count `shownChars` 0→length with `power2.out`, then from `0.2+delay` replace those glyphs with the original (`power2.out`). Hide reverses with `power3.out`. Buttons also swap a hover copy (`.js-text-hover`) and scale the arrow 0↔1 in 0.45s `power4.out`. Touch: no hover scramble.
   **Cost:** Per-character DOM writes on a short label. Cheap. Do not scramble long body copy.
   — `tried`
+
+- **[Depth+Motion] Volumetric 3D point-cloud of any subject (cloud particles)** (ingrassiadaniel.it + mario-dev-portfolio) —
+  **Literal:** Any object or person (a portrait, a bed, a car, a logo) sculpted out of tens of thousands of tiny floating particles with 3D volume, denser silhouette rims, and gentle living shimmer directly over the page with no rectangular frame.
+  **Technique:** Offline or offscreen generator extracts the subject silhouette, builds a smooth heightfield depth map `Z(x, y)` (from Depth Anything / MiDaS or a parametric dome + silhouette `distance_transform_edt`), and computes Sobel normals for Fresnel grazing boost (`1 - nz`). Packs three blended layers into an 8-byte-per-point `VPC1` binary (`u16 x, u16 y, u8 z, u8 size, u8 alpha, u8 featureLock`): (1) Fresnel-weighted volumetric surface fill with Gaussian Z-shell thickness (~45–50%), (2) aerated edge/tonal detail points so key anatomy or structure stays recognizable (~45%), and (3) a sparse outer halo decaying exponentially outside the silhouette (~5–8%). Rendered in a single WebGL2 `gl.POINTS` pass (`#version 300 es`, circular soft-edged sprites via `gl_PointCoord`, `alpha: true`, 2D Canvas fallback) with phase-shifted ambient drift attenuated by `featureLock` and `IntersectionObserver` pausing offscreen.
+  **Cost:** One WebGL2 `POINTS` draw call, static VBO upload on load (`~256 KB` for 32k points; slice to `15–16k` on mobile), DPR capped at `2`, paused offscreen; `prefers-reduced-motion` renders one static frame.
+  **Options (not base form):** **cursor-reactive 3D parallax** (damped yaw/pitch rotation toward pointer coordinates so the cloud shifts left/right and up/down in 3D, plus subtle cursor-side rim contrast and minimal radial wake push attenuated by `featureLock`); scroll-in Z-coalescence; mobile idle sinusoidal sway or touch-drag tilt; light-on-dark vs. dark-ink-on-light polarity.
+  **Not the same as:** the stippled dot-matrix image below (which keeps tight shallow depth and crisp pen-like contours for faithful image reproduction instead of a floating volumetric cloud) or the Antigravity GPGPU swarm ring.
+  — `tried`
+  Artifacts: `~/Documents/mario-dev-portfolio/scripts/refine-portrait-cloud.py`, `~/Documents/mario-dev-portfolio/src/scripts/portrait-cloud.ts`.
+
+- **[Depth+Motion] Stippled dot-matrix image of any subject (dotted diagram)** (mario-dev-portfolio) —
+  **Literal:** Any photo, illustration, or object (a person, car, bed, product) recreated directly on the page background out of thousands of crisp ink dots that preserve sharp contours and fine detail without shipping a raw image file.
+  **Technique:** Offline sampler (`build-portrait-cloud.py`) isolates the subject via corner flood-fill background removal (`weight = 0` outside foreground mask) and importance-samples `25k–35k` points weighted by pixel darkness, Sobel edge magnitude, and multi-scale local contrast (`gaussian_filter` fine + medium dark boost), leaving pure highlights open. High-edge contours use tight sub-pixel jitter (`0.14px`) while midtones use looser grain (`0.4px`), packed into an 8-byte-per-point `VPC1` binary (`u16 x, u16 y, u8 z, u8 size, u8 alpha, u8 lock`) so the source raster never ships. Rendered in one WebGL2 `gl.POINTS` pass (`#version 300 es`, circular sprites, 2D Canvas fallback) with shallow perspective (`z * 0.3`, `persp = 3.45 / (3.85 - z * 0.36)`) and near-still drift (`0.00035–0.0015`) so the dots read as a faithful stippled drawing rather than a hazy cloud.
+  **Cost:** One WebGL2 `POINTS` draw call, `~220–256 KB` static `.bin`, `15k` mobile slice, DPR cap `2`, `IntersectionObserver` pauses offscreen; `prefers-reduced-motion` renders one static frame.
+  **Options (not base form):** minimal cursor tilt and gentle radial wake displacement (attenuated by `lock` so sharp features never smear), entrance scatter-to-settle coalescence, dark-on-light vs. light-on-dark dot ink, dot-size range.
+  **Not the same as:** the volumetric 3D cloud above (which trades sharp line fidelity for floating 3D volume and halo) or a CSS halftone filter over a shipped raster image.
+  — `tried`
+  Artifacts: `~/Documents/mario-dev-portfolio/scripts/build-portrait-cloud.py`, `~/Documents/mario-dev-portfolio/src/scripts/portrait-cloud.ts`.
 
 - **[Investigation note:** Canvas/WebGL has no useful “computed style story” — read scripts, network, and the canvas context type.
 
@@ -643,6 +669,30 @@ Implementation notes: Three iterations failed because `logo_all` and `logo_full`
 Performance check: Lighthouse mobile Brave incognito :4173 fresh context (Victor's run) — perf **99**, BP **100**, SEO **82**, a11y **77**. FCP 0.4s, LCP 0.5s, TBT 40ms, CLS 0, Speed Index 1.4s. Perf and BP clear the 95 gate; a11y 77 and SEO 82 sit under it and are still open.
 Result: tried
 Project applied: Pastries/rep-lamalama-logo, Pastries/rep-lamalama-logo/C-logo-lamalama
+```
+
+```
+Date: 2026-10-29
+Source: https://gradient.sh/ (dead, parked sale page; CDX empty) + ~/Pastries/rep-gradient-sh-moving-gradients
+Entry: [Motion] Moving gradient background — five engines: mesh drift, @property conic, panning ramp, SVG displacement, WebGL FBM
+Literal name: A soft colour field that drifts behind content; mesh blobs slide, conic angle spins, ramp pans, noise makes it liquid, shader makes it fluid.
+Technique used: mesh = 4 radial blobs on transform with screen/multiply blending; conic = registered `@property --g-angle` + `conic-gradient(... in oklch)`; flow = duplicated linear ramp at 200% panned by background-position; displacement = feTurbulence fractalNoise 3 octaves + feDisplacementMap sRGB; shader = WebGL value-noise FBM domain warp, four stops, one draw call. Shared controls write `--tune-speed/soft/grain/sat` on :root; per-preset export from src/engine/code.ts.
+Implementation notes: 20 presets, 5 families, no animation libraries. Offscreen cards pause via IntersectionObserver (180px margin); WebGL contexts created on first intersection, DPR capped at 1.5, mesh fallback on context failure; `prefers-reduced-motion` boots paused. Two page-level defects found while verifying: (a) the "Edge softness" slider wrote `--tune-soft` but nothing consumed it — fixed in blob stop and static blur; (b) the presets section was empty at first paint and grew when JS mounted 20 cards, giving CLS 0.117 on mobile — fixed by shipping the section `hidden` and revealing it after mount. Export/preview mismatch fixed too (18% vs 20% blob core).
+Performance check: Lighthouse 12, headless Chromium :4173. Gallery perf **99**, a11y **100**, BP **100**, SEO **91**, LCP 1.2s, CLS 0, TBT 90ms. Route 41 perf **100**, a11y **100**, BP **100**, SEO **91**, LCP 1.1s, CLS 0. SEO 91 = no robots.txt on a preview server.
+Result: tried (all five)
+Project applied: Pastries/rep-gradient-sh-moving-gradients
+```
+
+```
+Date: 2026-12-02
+Source: https://ingrassiadaniel.it + ~/Documents/mario-dev-portfolio (branch astro-rebuild)
+Entry: NEW — [Depth+Motion] Volumetric 3D point-cloud of any subject (cloud particles); [Depth+Motion] Stippled dot-matrix image of any subject (dotted diagram)
+Literal name: Any object or person sculpted either as a floating 3D particle cloud (with optional cursor parallax) or as a crisp, faithful stippled dot-matrix diagram directly over the page background.
+Technique used: Shared 8-byte-per-point `VPC1` binary format (`u16 x, u16 y, u8 z, u8 size, u8 alpha, u8 lock`) rendered by one WebGL2 `gl.POINTS` pass (`src/scripts/portrait-cloud.ts`, 2D Canvas fallback, DPR <= 2, IntersectionObserver offscreen pause). Volumetric variant (`scripts/refine-portrait-cloud.py`) blends Fresnel-weighted 3D bust/object fill + aerated detail + exponential outer halo with deeper Z parallax (`z * 0.68`), shimmer, and optional cursor-following 3D yaw/pitch. Dotted-diagram variant (`scripts/build-portrait-cloud.py`) importance-samples darkness + Sobel edges + multi-scale local contrast with tight `0.14px` contour jitter and shallow depth (`z * 0.3`) for sharp likeness without shipping a source image.
+Implementation notes: Both variants tested live on the About section of `mario-dev-portfolio` (desktop 1440x900 + mobile 390x844, headless Chromium WebGL). Chose the crisp stippled dotted-diagram variant for the portfolio About portrait because higher contour fidelity preserved likeness better than the misty volumetric cloud; retained both scripts and documented cursor parallax as an option on the cloud entry.
+Performance check: Headless Chromium 1440x900 + 390x844 WebGL verified — 0 console/page errors, 0 horizontal overflow, static 256 KB `.bin`, client bundle 20.77 kB gzipped, offscreen rAF paused via IntersectionObserver.
+Result: tried (both)
+Project applied: mario-dev-portfolio (astro-rebuild)
 ```
 
 ## Open gaps

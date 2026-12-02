@@ -8,7 +8,7 @@ tags:
 ---
 
 # taste.md — Victor
-Last updated: 2026-10-11 | Revision: 1
+Last updated: 2026-12-01 | Revision: 2
 
 ## 1. Domain
 What I make: Websites. I design and build websites, while also designing and building AI systems as a sidequest. Web design is my focus.
@@ -22,7 +22,7 @@ What "good" gets judged against in my field: A website is a first impression. It
 
 - **fin.com**: Loved because it taught me about Three.js, globes, depth sandwiches, and motion triggered by page interactions. It has a better definition of depth than LlamaLama. It uses layers to make the page communicate without feeling flat. The visuals and interactions keep the site interesting while still serving its direction.
 - **antigravity.google**: I love the use of white and whitespace. The whole site is white with little other colors and crazy motion components, but it is not blinding. Everything earns its place or is placed correctly. There is no crowdiness or feeling that “this space is cramped but I dunno why.” The particle swarm moves like “a school of fish made of jellyfish.” It twinkles, grows, shrinks, changes color, responds to the cursor, and gives the bare hero “summ to focus on.” It makes the particles look alive. The site also hides the top bar while scrolling down and brings it back while scrolling up, works on mobile, and keeps its quiet visual direction.
-- **lamalama.com**: “lamalama.com is teh goat.” It is a digital studio’s show of excellence across photography, brand design, and web design. I love the dark gray, white, and black palette; grainy particles; blocks; image and video layout; pixel jelly image distortion; pixel trail; scrambling button text; and the logo intro that dissolves into the page. The intro feels like “u are warped into their world.” It is “controlled chaos”: bold, creative, unique, standout, and eyecatching, but not overdone. The effects fit their story and feel purposeful. The site can be cleanly made without feeling clean or quiet.
+- **lamalama.com**: “lamalama.com is thes goat.” It is a digital studio’s show of excellence across photography, brand design, and web design. I love the dark gray, white, and black palette; grainy particles; blocks; image and video layout; pixel jelly image distortion; pixel trail; scrambling button text; and the logo intro that dissolves into the page. The intro feels like “u are warped into their world.” It is “controlled chaos”: bold, creative, unique, standout, and eyecatching, but not overdone. The effects fit their story and feel purposeful. The site can be cleanly made without feeling clean or quiet.
 - **white-desert.com**: Loved because it uses depth as part of the story. White Desert takes visitors from Cape Town to Antarctica, and the site reveals that world through vertical and horizontal movement, layered images, video, and a white haze that represents snow. It talks to the visitor in layers: “we do this,” “and this,” “because of this,” and “that’s why we are White Desert.” The depth is not only decoration. It keeps visitors interested while showing them around.
 - **unive.ai**: Loved because it communicates clearly and loads fast. The hero image contains a lot of detail but appears quickly. The whitespace in the cloud gives the hero text and CTA a natural place. Feature sections use real-looking inactive UI components instead of flat screenshots, so the text, buttons, layout, and icons stay smooth. The FAQ closes one answer when another opens. The footer stays plain instead of adding another dramatic treatment. The site shows that performance, structure, and visual quality can work together.
 - **paj.cash**: Loved because it is “visually active but still calm.” White is the baseline. Blue sky, clouds, image collages, typography, a mockup entering the frame, flipping images, and a focused cursor trail communicate what PAJ does without making the site noisy. The page uses motion and imagery to explain the product quickly. It is outstanding without feeling loud or confused.
@@ -65,6 +65,7 @@ Dealbreakers. If present, the work is dead regardless of everything else:
 Patterns I return to on purpose, not by accident:
 
 - Thin hairline borders for page sections and internal demarcations. They should be almost invisible until the visitor looks closely.
+- **Concentric border radius on nested surfaces and controls:** Never reuse the exact same `border-radius` on a container and its tightly nested child (segmented tabs, media frames, device bezels, compact cards, input/button groups). When parent and child share the same radius across a `4px` side gap, the diagonal 45° corner gap widens by `sqrt(2)` to `~5.7px`, making the corners look pinched and accidental. Match arc centers instead with `r_inner = R_outer - border_width - padding`—always subtract the outer `border_width` too, because CSS `border-radius` measures the outer border edge so even a `1px` border eats `1px` of the inner curve. Use pure subtraction while the child hugs the outer corner and the two arcs read as a pair; once padding grows wide enough that `R_outer - border_width - padding` shrinks toward `0` (or below the child's natural control radius), stop crushing the corner and ease back to the child's own intrinsic radius (`max(var(--r-own), calc(var(--r-outer) - var(--r-border) - var(--r-pad)))`, never larger than `R_outer` unless it is a pill). Why: corners stay optically parallel and machined under any padding, border, or radius change without collapsing floating controls into sharp rectangles inside soft cards.
 - Borderless headers and headers without a separate background color when the design direction supports it.
 - Sticky headers that hide while scrolling down and reappear while scrolling up. Sometimes the header stays visible. Sometimes there is no separate header, and the navigation sits in the top corners of the hero.
 - Buttons with no border when the color should reach the edge. Springy buttons. State changes on hover. Cursor feedback that shows what is clickable or interactive.
@@ -94,6 +95,7 @@ Topics marked [UNDEFINED] in the interview. My taste here does not exist yet. AI
 
 ## 9. Revision Log
 - 2026-10-11 Rev 1: initial extraction interview.
+- 2026-12-01 Rev 2: added concentric border radius rule (outer radius minus border width minus padding, with intrinsic-radius floor for large padding) under Signature Moves.
 
 ## 10. Session-derived visual judgment
 
