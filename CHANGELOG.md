@@ -924,3 +924,7 @@ Two-session cleanup pass over `06-Agent-Sessions/` (raw logs → extracted knowl
 
 - vault backup: 2026-10-20 00:42:39 (0b97886)
 
+## 2026-12-02
+
+- vault backup: 2026-12-02 15:33:15 (42fff22)
+
