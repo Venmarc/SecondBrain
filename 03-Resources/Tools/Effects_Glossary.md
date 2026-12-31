@@ -308,64 +308,47 @@ Rules:
   — `tried`
   Artifacts: `~/Pastries/rep-antigravity-particles/` (`src/pages/Playground.tsx`, `src/components/particle-swarm/engine.ts` morph shaders, `screenshots/build-check/`).
 
-- **[Depth+Motion] Logo-cell grain intro** (lamalama.com) —
-  **Literal:** A percentage counter runs, then a blocky mark snaps into the centre. Blocks multiply outward until the whole screen is a block field. The field gets finer and darker, then dissolves and the real page shows through. Every block is a cell of the mark itself, never random noise.
-  **Technique:** Custom WebGL 2 (`#version 300 es`), no Three. Two fragment passes share one offscreen RGBA8 target.
-  1. *Progress pass* (`Ji.glsl`) writes `RGBA = (logo, full, hide)`. Each channel is `1.0 - smoothstep(0.0, 1.0, 1.0 - progress + noise * (1.0 - progress))`. The `noise` term is slow value noise sampled on the grid. It is what makes cells switch on in a scattered order instead of a left-to-right wipe.
-  2. *Display pass* (`Yi.glsl`) outputs `vec4(theme * opacity, 1.0 - hide)`.
-  The display pass stacks three layers, all drawn from the same tiled coordinate:
-  - `logo` = centre tile only, boxed by `gh` (a `u_logo_pixel_size` square at the middle), driven by `u_show_logo`.
-  - `logo_all` = `drawLLLogo(st, tex.r, 0.0, 0.0)` — full viewport, 7 of 16 cells.
-  - `logo_full` = `drawLLLogo(st, tex.g, 1.0, 0.0)` — full viewport, all 16 cells.
-  `opacity = min(1.0, logo + logo_all + logo_full)`.
-  **`drawLLLogo(rect, opacity, full, inverted)` is the engine.** It maps `rect` into a 4×4 cell index through `mod(rect.x, 1.0)`. That `mod` is the entire effect: it repeats one 4×4 tile across the whole viewport instead of drawing it once. `rect` is in cell units (`uv * resolution / pixel_size`), so the tile size equals `u_logo_pixel_size`. Inside, each of the 16 cells is `step(1.0 - opacity, progress * index)` with `progress = 1.0 / (7.0 + 9.0 * full)`, so cells light one at a time as the channel value rises. `return min(1.0, output) * ceil(opacity)` kills a layer outright when its opacity is 0.
-  **Naming trap:** `logo_all` and `logo_full` are not the mark. They are the full-screen block field. They are the only two full-viewport layers.
-  **Name:** `drawLLLogo` means *draw Lamalama logo*. The name is not a generic term — it is inherited from the site we copied this from, and `LL` is just Lamalama's initials. If you reuse this component system in another project, rename it to `draw<PROJECT_INITIALS>Logo`. Example: the C logo belongs to Codon Labs, so there it would be `drawCLLogo`. Do not carry `drawLLLogo` into a project that has nothing to do with lamalama.
-  `hide` is drawn on a fixed `u_pixel_size` grid (16px, not the animated one), then `opacity -= hide` and `alpha = 1.0 - hide`. That is the dissolve out.
-  Theme is `mix(u_theme, u_theme_second, u_color_progress) / 255.0`, `(255,255,255)` → `(26,28,28)`. Never a hard cut.
-  **Timeline** — one GSAP timeline, started when the counter hits 100%:
+- **[Depth+Motion] Universal logo-matrix intro** (lamalama.com, generalized for any pixel-grid logo) —
+  **Literal:** A percentage counter clips out over a transparent overlay, then a blocky logo snaps into the center cell-by-cell in shuffled order. The logo holds briefly, slowly recedes into the background as its blocks shrink, multiplies outward until identical tiles fill the screen, darkens into the host page surface, and dissolves pixel-by-pixel to reveal the page with zero residue.
+  **Technique:** Single-pass WebGL 2 (`#version 300 es`), zero animation libraries (no Three.js, no GSAP). One tiny `W × H` RGBA8 texture (`u_tile_map`, `NEAREST`, `CLAMP_TO_EDGE`, sampled with `texelFetch`) stores every rule for the logo:
+  - `R` (`0` or `255`): whether this cell belongs to the logo.
+  - `G` (`1..254`, `255` for empty cells): shuffled entrance threshold for logo cells.
+  - `B` (`1..254`): shuffled fill threshold across all `W × H` tile cells (logo cells first, empty cells after).
+  **Why it never leaves a sticker patch:** The center mark (`logo`), the repeating matrix (`logoAll`), and the negative-space fill (`logoFull`) all sample the exact same shrinking grid (`cellPos = floor((fragPx - anchorPx) / u_cell_px)`), the exact same `u_tile_map`, and the exact same color ramp (`mix(u_theme, u_theme_second, u_color_progress) / 255.0`).
+  - `logo = cellData.r * step(cellData.g, u_show_logo) * inCenter`
+  - `logoAll = cellData.r * step(cellData.g, logoField)`
+  - `logoFull = step(cellData.b, fullField)`
+  - `opacity = min(1.0, logo + logoAll + logoFull)`
+  - `hide` runs on a fixed `4px` (`u_hide_cell_px`) 4×4 shuffled super-tile grid driven by `u_hide_progress` and smooth value noise (`progressField(p, n) = 1.0 - smoothstep(0.0, 1.0, 1.0 - p + n * (1.0 - p))`), outputting premultiplied `vec4(baseColor * alpha, alpha)` with `alpha = 1.0 - hide`.
+  **Auto-gutter rule:** If filled cells touch both left and right edges of the active grid, append 1 empty column (`tileW = activeW + 1`). If filled cells touch both top and bottom edges, append 1 empty row (`tileH = activeH + 1`). Keep `anchorPx` centered on `activeSize` (with optional `offsetCells` for manual optical centering), while tiling wraps on `tileSize`.
+  **Responsive cell sizing (desktop + mobile):** `startCellPx = max(endCellPx * 2, min(desiredLogoPx, min(vw, vh) * maxViewportRatio) / max(activeW, activeH))`. Shrink `u_cell_px` from `startCellPx` to `endCellPx` (`4px`). Run WebGL on both desktop and mobile (do not gate off touch devices); respect `prefers-reduced-motion: reduce` by skipping directly to the revealed state.
+  **Loader overlay rule:** Once WebGL initializes, keep the counter wrapper background `transparent` (`u_backdrop` draws the black canvas fill) so the counter exit does not dim the logo's entrance blocks.
+  **Timeline (`4.25s` total, starting when the counter hits 100%; exact native math matching GSAP's `power3.in` = $t^4$ and `power4.in` = $t^5$):**
 
-  | tween | to | duration | ease | delay |
+  | track | range | duration | delay | curve |
   |---|---|---|---|---|
-  | `showLogo` | 1 | 0.35s | `none` | 0 |
-  | `LOGO_START_GRID_SIZE` | 16 | 3.75s | `power3.in` | 0 |
-  | `logoProgress` | 1 | 2.75s | `power3.in` | 0 |
-  | `fullProgress` | 1 | 3.25s | `power4.in` | 0.5s |
-  | `hideProgress` | 1 | 1.45s | `power4.in` | 2.35s |
-  | `colorProgress` | 1 | 4.25s | `power4.inOut` | 0 |
-  | loader `opacity` | 0 | 0.65s | `power4.out` | 0 |
+  | `counter exit` | `translateY(0 → -100%)` + `clip-path` | `0.45s` | `0s` | quintic in (`t^5`) |
+  | `u_show_logo` | `0 → 1` | `0.35s` | `0s` | linear (`t`) |
+  | `u_cell_px` | `startCellPx → 4px` | `3.75s` | `0s` | quartic in (`t^4`) |
+  | `u_logo_progress` | `0 → 1` | `2.75s` | `0s` | quartic in (`t^4`) |
+  | `u_full_progress` | `0 → 1` | `3.25s` | `0.50s` | quintic in (`t^5`) |
+  | `u_hide_progress` | `0 → 1` | `1.45s` | `2.35s` | quintic in (`t^5`) |
+  | `u_color_progress` | `0 → 1` | `4.25s` | `0s` | quintic in-out |
 
-  Total **4.25s**. `LOGO_START_GRID_SIZE` starts at 160 and ends at 16; it feeds `u_logo_pixel_size` on both passes, so the tile shrinks from 160px to 16px (cells 40px → 4px). Intro delay 3.2s (3.8s on the extended hero). Desktop only: `IS_WEBGL = !hasTouch`.
-  **Cost:** Two fullscreen fragment passes + one RGBA8 target. JS writes uniforms only; no per-frame object churn. Pause it after the intro. Mobile: static first frame, no WebGL.
-  **Options:** start/end cell size; theme RGB pair; overlay a still or a short loop.
-  **Gotcha:** the start grid size must genuinely be 160. Initialise it to its own end value and the tween is a no-op — the tile never changes size and the field stays at 4px, so it reads as faint noise instead of blocks.
-  — `tried`
-  Artifacts: `~/Pastries/rep-lamalama-logo/` (reference extraction) and `~/Pastries/rep-lamalama-logo/C-logo-lamalama/` (working rep).
-
-- **[Depth+Motion] Drop-in custom logo for the grain intro (mask swap)** (lab: a rounded C mark on the lamalama intro) —
-  **Literal:** The same blocky intro, but the centre mark is your own logo. A smooth vector logo arrives as hard-edged blocks that read as the logo, then dissolves into the field with everything else.
-  **Technique:** Keep the original intro untouched. Replace only the centre layer.
-  1. Rasterise the SVG once into an offscreen 2D canvas the size of the viewport. Fit it with `scale = min(w / imgW, h / imgH) * 0.45` (0.45 = this C's size relative to full contain; tune per logo), draw it centred, upload as `u_shape_mask` with `CLAMP_TO_EDGE` + `NEAREST`/`NEAREST`. `NEAREST` matters — `LINEAR` smears the cell edges and the block read disappears. Re-run on resize.
-  2. Snap the sample coordinates to cell centres before reading the texture:
-     `shapeUV = (floor(uv * vec2(res / u_pixel_size)) + 0.5) / vec2(res / u_pixel_size)`
-     then `shape = texture(u_shape_mask, shapeUV).a`. This floor-and-offset is the pixelation step. It turns a smooth vector into hard blocks. The cell size is `u_pixel_size`.
-  3. Centre layer only: `logo = shape * u_show_logo`.
-  4. **Leave `logo_all`, `logo_full` and `hide` on `drawLLLogo`.** Do not multiply them by the mask.
-  **The one rule:** the mask answers *where is my mark*. `drawLLLogo` answers *where is the repeating block field*. Never let the mask gate the field. Multiplying the two full-viewport layers by `shape` zeroes them everywhere outside the logo, so the screen never fills — this single mistake cost three failed iterations.
-  **Rename before reuse:** `drawLLLogo` = *draw Lamalama logo*; `LL` is Lamalama's initials, inherited from the source we copied. In your own project use `draw<PROJECT_INITIALS>Logo` — Codon Labs' C logo would be `drawCLLogo`.
-  **Three smoothness settings — pick per logo:**
-  | setting | how | use when |
-  |---|---|---|
-  | **Blocky all the way** | No mask. Let `drawLLLogo` draw its own 4×4 tile as the mark, as the original LL does. | The logo is already a chunky grid of squares. |
-  | **Partly blocky, still readable** | Mask route above, sampled on a coarse grid (8–24px). | The logo is curved or geometric but must stay recognisable. This C, at 16px. |
-  | **Smooth** | Sample the mask at full UV resolution, `LINEAR` filter, no grid snap. | Brand recognisability beats stylistic unity; the field behind can stay blocky. |
-  **How to choose:** render the logo at the size it will actually appear. If it already reads as a grid of squares, go blocky. If the outline would dissolve at 16px, go smooth or coarse-but-readable. Screenshot both and compare before committing.
-  **Trap 1:** sampling with `mod(st, 1.0)` instead of screen UV repeats the mark across the whole viewport — you get a screen full of tiny copies of your logo, one per tile.
-  **Trap 2:** decouple the mark grid from the field grid. Sampling the mask with `logo_columns` (`res / u_logo_pixel_size`) makes the mark's cell size animate with `LOGO_START_GRID_SIZE` 160 → 16, so the logo collapses into a shapeless blob early. The mark grid is fixed at `u_pixel_size`; only the background tile animates.
-  **Trap 3:** the centred `gh` box is only correct when the mark is exactly one tile. With a texture mask, drop `gh` and let the mask's alpha be the shape.
-  **Cost:** one texture upload on load and on resize. Zero extra per-frame cost.
-  — `tried`
-  Artifacts: `~/Pastries/rep-lamalama-logo/C-logo-lamalama/` (`src/shaders/Yi.glsl` mask sampling, `src/IntroCanvas.tsx` upload).
+  **Color ramp:** Start with warm off-white `[238, 236, 230]` (or brand foreground) and transition smoothly to the exact host page background RGB (e.g. `[26, 28, 28]`) over `4.25s`. Never hard-cut colors or keep the center mark brighter than the field.
+  **Authoring recognizable pixel-grid logos (5-step manual icon reduction — left to the agent/user, never auto-rasterized):**
+  1. **List 2–3 identity anchors:** squint at the vector mark and name the shapes that make it unmistakable (e.g. for Geometric M: twin peaks, center V, two outer chevrons, two 45-degree cuts; for Swirly M: bold slanted M + three vortex blades). Drop micro-details like hairline splits that cannot survive low resolution.
+  2. **Compute minimum width from the busiest cross-section:** count every ink band and every mandatory 1-cell empty gap across the densest row (`4×4`–`7×5` for chunky monograms, `13×8`–`15×8` for segmented 45-degree marks, `15×15`–`16×16` for encircled vortex emblems). Prefer odd widths for bilaterally symmetric marks so center tips land on 1 cell.
+  3. **Carve negative space and verify 4-connectivity:** separate distinct parts by at least 1 full orthogonal empty cell (not merely diagonal corners). Run a 4-connected component count on the ASCII grid before rendering — if two separate strokes accidentally bridge by 1 cell, trim the bridge so the exact component count matches the vector mark (e.g. `3` pieces for Geometric M, `4` pieces for Swirly M).
+  4. **Enforce silhouette hygiene:** keep **zero inner gaps** inside touching blocks (so tiles fuse cleanly before dissolve), target **30%–55% solid fill** (below 25% looks sparse; above 65% blurs into a wall too early), and apply explicit `offsetCells` when visual weight is asymmetric (e.g. `HL` uses `[0.55, 0]`).
+  5. **Fallback rule for dense marks & visual gate:** if a logo still looks busy at `16×16`, animate only its bold core lettermark in the intro and reveal the full vector logo in the navbar. Always preview at `seek=0.14` (full center mark) and `seek=0.48`–`0.66` (tiled matrix) on both `1440×900` desktop and `390×844` mobile.
+  **Retired anti-patterns (do not repeat):**
+  - Do NOT sample a separate `u_shape_mask` on a fixed viewport grid (`C-logo-lamalama`) — the logo stops shrinking and sits like a peeled sticker over the matrix.
+  - Do NOT fade the center glyph linearly (`1.0 - u_merge`) over a dimmer vignette field (`hollow-light`) or fade out an opaque CSS backdrop div instead of punching pixel alpha directly in the shader.
+  - Do NOT initialize `startCellPx` to `endCellPx` or carry `drawLLLogo` naming into unrelated projects.
+  **Cost:** Single fullscreen triangle draw call (`gl.TRIANGLES`, 3 vertices) + one `W × H` RGBA8 texture uploaded once on init/logo swap. Zero per-frame allocations, zero FBOs, zero animation libraries. Stop rAF and hide/unmount canvas at `t = 4.25s`.
+  — `adopted`
+  Artifacts: `~/Pastries/rep-logo-intro/` (`src/components/logo-matrix-intro/{tileMap.ts,shaders.ts,LogoMatrixIntro.ts,presets.ts}`, `tests/effects.spec.mjs`, `output/frames/`) and `~/Documents/hollow-light/` (`src/scripts/intro.js`, `src/components/Intro.astro`).
 
 - **[Motion] Cursor velocity-field trail** (lamalama.com) —
   **Literal:** Moving the pointer leaves a pale grain trail that closes slowly, not a particle that chases the cursor. The trail is a reveal of the grain field, not a follow.
@@ -693,6 +676,18 @@ Implementation notes: Both variants tested live on the About section of `mario-d
 Performance check: Headless Chromium 1440x900 + 390x844 WebGL verified — 0 console/page errors, 0 horizontal overflow, static 256 KB `.bin`, client bundle 20.77 kB gzipped, offscreen rAF paused via IntersectionObserver.
 Result: tried (both)
 Project applied: mario-dev-portfolio (astro-rebuild)
+```
+
+```
+Date: 2026-12-26
+Source: lamalama.com (mobile + desktop recordings) + ~/Pastries/rep-logo-intro
+Entry: [Depth+Motion] Universal logo-matrix intro (REPLACES Logo-cell grain intro + flawed mask-swap entry)
+Literal name: counter clips out over transparent overlay → blocky custom logo snaps into center cell-by-cell → slowly recedes into background → multiplies into identical tile wall → darkens to page surface → dissolves pixel-by-pixel with zero residue.
+Technique used: Single-pass WebGL 2 (`#version 300 es`, zero GSAP/Three.js). Packs any human/agent-authored pixel grid (`rows: string[]`) into a `W × H` RGBA8 `u_tile_map` texture (`R`=mask, `G`=shuffled logo order, `B`=shuffled full-tile order) sampled via `texelFetch`. Center mark, tiled field, and negative-space fill share one shrinking grid (`t^4` quartic pullback from responsive `startCellPx` to `4px`) and one `u_color_progress` ramp (`[238,236,230]` → `[26,28,28]`). Auto 1-cell wrap-around gutter prevents touching edges across tiled copies. Fixed `4px` 4×4 shuffled super-tile punches direct premultiplied alpha holes (`alpha = 1.0 - hide`) to reveal the page cleanly.
+Implementation notes: Built standalone in `~/Pastries/rep-logo-intro/` so old `rep-lamalama-logo` iterations can be removed cleanly. Screen-recording review confirmed `.intro-loader` background must be `transparent` once WebGL mounts so the counter exit does not dim the first 0.65s of logo entrance. Deliberately leaves logo pixelation and optical centering (`offsetCells`) to the project agent/user rather than auto-rasterizing SVGs.
+Performance check: `rep-logo-intro` `tsc && vite build` clean (360ms, 74.8 kB gzipped React showcase); Playwright `npm run test:effects` 7/7 passing against production preview (`:4195`) across desktop (`1440×900`) and mobile (`390×844`) for `LL` (4×4), `HL` (7×5 → 8×6), `C` (9×10 → 10×11), `M Geo` (15×8 → 16×8, 3 components), and `M Swirl` (16×16 → 17×17, 4 components). Full-tile pixel readback at `p=0.66` confirmed `0` max channel diff (`M Geo` 128/56 cells, `M Swirl` 289/153 cells desktop/mobile) and `0` residual alpha at `p=0.92`. Adopted in `hollow-light` (`astro build` 9.26s, 5.34 kB gzipped intro chunk, 0 errors, 0 diff at `p=0.66`, 0 alpha at `p=0.92`, live preloader → reveal verified).
+Result: adopted
+Project applied: Pastries/rep-logo-intro; hollow-light
 ```
 
 ## Open gaps
